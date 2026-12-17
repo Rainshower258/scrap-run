@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>拖着垃圾逃命</title>
+<meta name="description" content="驾驶拖车，在清场前沿追上你之前，把废铁和货箱带进回收区。四张地图，支持键盘游玩。" />
+<link rel="icon" href="data:," />
+<!--INLINE_CSS-->
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="游戏画面"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="mode-line">
+        <span class="mode-pill" id="modePill">练习</span>
+        <span id="modeSub">手感练习</span>
+      </div>
+      <div class="map-line" id="mapLine">回收场 · 布局1</div>
+      <div class="stat-plate">
+        <div class="stat-row">
+          <span class="stat-label">速度</span>
+          <span class="stat-value" id="statSpeed">0<small>km/h</small></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">载重</span>
+          <span class="stat-value" id="statLoad">0<small>/ 9</small></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label" id="statBankLabel">用时</span>
+          <span class="stat-value money" id="statBank">0.0<small>s</small></span>
+        </div>
+        <div class="stat-sub" id="statSub">三轻参考 1.5s</div>
+      </div>
+    </div>
+
+    <div class="slots" id="slots"></div>
+    <button id="hudSoundBtn" class="hud-sound" data-audio-toggle aria-pressed="false">开启声音</button>
+
+    <div class="hints">
+      <div><kbd>W</kbd><kbd>S</kbd> 油门 / 制动·倒车　<kbd>A</kbd><kbd>D</kbd> 转向</div>
+      <div><kbd>E</kbd> 接挂高亮货物　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 释放挂点</div>
+      <div><kbd>Space</kbd> 暂停　<kbd>R</kbd> 重开</div>
+    </div>
+
+    <div id="warning" class="hidden">清场逼近</div>
+    <div id="toast"></div>
+  </div>
+
+  <!-- 开始菜单 -->
+  <div id="startOverlay" class="overlay">
+    <div class="panel">
+      <h1 class="game-title">拖着<span class="accent">垃圾</span>逃命</h1>
+      <p class="tagline">先练习轻重载，再带货撤离。四张地图，每张三组预设布局。</p>
+
+      <div class="loadout-block">
+        <div class="section-label">地图（同图同局重开保持不变）</div>
+        <div class="chips" id="mapChips">
+          <button class="chip" data-map="random">随机</button>
+          <button class="chip selected" data-map="fjord">雪山峡湾</button>
+          <button class="chip" data-map="yard">回收场</button>
+          <button class="chip" data-map="loop">回形货场</button>
+          <button class="chip" data-map="warehouses">分区仓库</button>
+        </div>
+        <div class="footnote" id="mapHint">每张地图有 3 组预设安全布局；选“随机”时开局抽地图与布局。</div>
+      </div>
+
+      <div class="mode-grid">
+        <button class="mode-card selected" data-mode="practice" id="cardPractice">
+          <span class="mini">无清场压力</span>
+          <h3>手感练习</h3>
+          <p>在同一条路线上比较加速、转弯和弃货后的变化。</p>
+        </button>
+        <button class="mode-card" data-mode="escape" id="cardEscape">
+          <span class="mini">约 90 秒</span>
+          <h3>清场撤离</h3>
+          <p>拾取货物，在清场前送到回收区。被吞没扣除 50 救援费。</p>
+        </button>
+      </div>
+
+      <div class="loadout-block" id="loadoutBlock">
+        <div class="section-label">练习载重</div>
+        <div class="chips" id="loadoutChips">
+          <button class="chip" data-lo="empty">空车</button>
+          <button class="chip" data-lo="light">三轻<span class="kg">重 3</span></button>
+          <button class="chip" data-lo="heavyMixed">一重两轻<span class="kg">重 5</span></button>
+          <button class="chip" data-lo="mixed">两重一轻<span class="kg">重 7</span></button>
+          <button class="chip" data-lo="heavy">三重<span class="kg">重 9</span></button>
+          <button class="chip selected" data-lo="tool">工具混装<span class="kg">废铁/轻/重</span></button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="startBtn">开始练习</button>
+        <button class="btn" id="startSoundBtn" data-audio-toggle aria-pressed="false">开启声音</button>
+        <button class="btn ghost" id="reduceBtn" type="button">减少动态效果：关</button>
+      </div>
+      <div class="sound-settings">
+        <label>音量 <input type="range" min="0" max="100" value="45" data-audio-volume aria-label="音效音量" /></label>
+        <span data-audio-percent>45%</span>
+        <span data-audio-status>点击开启，可听到确认音</span>
+      </div>
+
+      <div class="keys-line">
+        <div class="controls-row">
+          <span><kbd>W</kbd><kbd>↑</kbd> 油门</span>
+          <span><kbd>S</kbd><kbd>↓</kbd> 制动 / 停稳倒车</span>
+          <span><kbd>A</kbd><kbd>D</kbd> 转向</span>
+          <span><kbd>E</kbd> 接挂</span>
+          <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 释放</span>
+          <span><kbd>Space</kbd><kbd>Esc</kbd> 暂停</span>
+          <span><kbd>R</kbd> 重开</span>
+        </div>
+        <div style="margin-top:6px;opacity:.7">拖挂只拉不推；重货会拖慢加速与制动。清场模式里，只有高速废铁能撞开黄黑轻围栏抄近路。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 暂停 -->
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="panel narrow">
+      <h2>已暂停</h2>
+      <p class="tagline" id="pauseSub">物理与清场计时已停住。</p>
+      <div class="detail-line" id="pauseMap"></div>
+      <div class="practice-stats" id="pauseStats"></div>
+      <div class="loadout-block" id="pauseLoadoutBlock">
+        <div class="section-label">切换练习载重（会重置到同一起点）</div>
+        <div class="chips" id="pauseChips"></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="resumeBtn">继续</button>
+        <button class="btn" id="pauseSoundBtn" data-audio-toggle aria-pressed="false">开启声音</button>
+        <button class="btn" id="pauseRestartBtn">重开本局</button>
+        <button class="btn" id="pauseRandomBtn">随机换局</button>
+        <button class="btn ghost" id="pauseExportBtn">导出回放</button>
+        <button class="btn ghost" id="pauseMenuBtn">返回菜单</button>
+      </div>
+      <label class="toggle-line"><input type="checkbox" id="reduceCheck" /> 减少动态效果（少扬尘/拖痕/抖动）</label>
+      <div class="sound-settings">
+        <label>音量 <input type="range" min="0" max="100" value="45" data-audio-volume aria-label="暂停菜单音效音量" /></label>
+        <span data-audio-percent>45%</span>
+      </div>
+      <div class="footnote">失焦会自动暂停。恢复需要点击“继续”或按 Space。</div>
+    </div>
+  </div>
+
+  <!-- 结算 -->
+  <div id="endOverlay" class="overlay hidden">
+    <div class="panel narrow">
+      <h2 id="endTitle">已撤离</h2>
+      <span class="result-badge" id="endBadge">ESCAPED</span>
+      <div class="score-grid">
+        <div class="score-box"><div class="k">入库</div><div class="v gold" id="endBanked">0</div></div>
+        <div class="score-box"><div class="k">救援费</div><div class="v red" id="endFee">0</div></div>
+        <div class="score-box"><div class="k">净收益</div><div class="v teal" id="endNet">0</div></div>
+      </div>
+      <div class="practice-stats" id="endStats"></div>
+      <div class="detail-line" id="endMap"></div>
+      <div class="detail-line" id="endDetail"></div>
+      <div class="actions">
+        <button class="btn primary" id="againBtn">再试一次</button>
+        <button class="btn" id="endRandomBtn">随机换局</button>
+        <button class="btn ghost" id="endExportBtn">导出回放</button>
+        <button class="btn ghost" id="endMenuBtn">返回菜单</button>
+      </div>
+      <div class="footnote">再试一次 / R 保持当前地图与种子；随机换局会避开刚刚这张布局。</div>
+    </div>
+  </div>
+</div>
+
+<!--INLINE_GAME-->
+</body>
+</html>

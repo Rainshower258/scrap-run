@@ -1,0 +1,4 @@
+.DS_Store
+node_modules/
+dist/
+qa/water-tests.json

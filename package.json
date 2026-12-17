@@ -1,0 +1,12 @@
+{
+  "name": "scrap-run",
+  "version": "0.6.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node tests.mjs && node tests-v02.mjs && node tests-fjord.mjs && node tests-water.mjs && node tests-roads.mjs && node qa/render-smoke.mjs && node qa/dom-smoke.mjs"
+  }
+}
